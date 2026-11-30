@@ -386,7 +386,9 @@ def session_valid(sess, user):
     if c["idle_min"] and now - row["last_seen"] > int(c["idle_min"]) * 60:
         execute("UPDATE psec_sessions SET revoked=1 WHERE sid=?", (row["sid"],))
         return False
-    if path not in POLL_PATHS and now - row["last_seen"] >= 30:
+    from flask import request as _rq
+    polled = path in POLL_PATHS or _rq.headers.get("X-EC-Poll") == "1"   # widget auto-refresh is not user activity
+    if not polled and now - row["last_seen"] >= 30:
         execute("UPDATE psec_sessions SET last_seen=?, ip=? WHERE sid=?", (now, ip or row["ip"], row["sid"]))
     return True
 

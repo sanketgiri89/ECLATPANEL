@@ -23,7 +23,7 @@
     const now = Date.now(), c = cache.get(url);
     if (c && (c.pending || now - c.t < maxAge)) return c.p;
     const ent = {t: now, pending: true};
-    ent.p = fetch(url, {headers: {'X-Requested-With': 'EclatPanel'}, credentials: 'same-origin'}).then(async (r) => {
+    ent.p = fetch(url, {headers: {'X-Requested-With': 'EclatPanel', 'X-EC-Poll': maxAge ? '1' : '0'}, credentials: 'same-origin'}).then(async (r) => {
       if (r.status === 401) { location.href = '/'; throw new Error('Signed out'); }
       const j = await r.json().catch(() => null);
       if (!j) throw new Error(`Server error (${r.status})`);

@@ -45,6 +45,9 @@ Not included: billing/payments, self sign-up, resellers.
 | **Log Center** | Every log in one place (panel activity, sign-ins, nginx, PHP, mail, auth, fail2ban, journal, apps, Docker, cron, tasks) with filters, regex search, live tail, download, saved searches, charts and alert rules |
 | **Panel Security** | Server-side sessions (sign out other devices, idle/absolute timeouts), brute-force lockout that survives restarts plus a fail2ban jail for the panel, admin IP allow-list, password policy and expiry, new-IP login alerts, security headers + CSP, panel security audit |
 | **Appearance** | 8 themes (dark, light, midnight blue, graphite, emerald, violet, high contrast, follow the system), sidebar / compact / top-navigation layouts, density, corners, font, text size, accent colour, reduce motion. Each user picks their own; admin sets defaults, branding and can force a theme for customers |
+| **Site Health** | Connection check for every website: DNS (A/AAAA on 1.1.1.1 and 8.8.8.8 vs this server, nameservers, www, mail records), http/https reachability with redirect chain and speed, SSL validity/expiry/coverage, nginx config, PHP-FPM, folders and permissions, disk, recent errors, app setup. Score, one-line verdict and fix buttons |
+| **Home page** | Fully customizable per user: 25 widgets, drag-and-drop, sizes, per-widget settings; admin sets defaults for admins, customers or each plan and can post an announcement to customers |
+| **PHP Manager** | Install/remove PHP 5.6-8.5, default CLI version, FPM services, extensions per version with one-click bundles, php.ini form + raw editor with validation and backups, FPM pool settings, OPcache/FPM status, phpinfo, PHP version per site; customers get their own PHP page |
 | **App Installer** | One-click installs of 41 apps (like Softaculous). **35 set themselves up automatically** with each app's own installer (database, site name, admin account): WordPress, WooCommerce, Joomla, Drupal (+drush), Grav, Concrete CMS, TYPO3, Winter CMS, PrestaShop, OpenCart, Magento (when OpenSearch runs), Bagisto, phpBB, Flarum, MediaWiki, DokuWiki, BookStack, Moodle, Nextcloud, ownCloud, YOURLS, FreshRSS, Kanboard, Roundcube, Invoice Ninja, Akaunting, SuiteCRM, Laravel and other frameworks. Typecho, MyBB, Matomo, Dolibarr and osTicket get a **guided setup** with every value to type (Dolibarr's is pre-filled) and a 'Finish & secure' button that removes the installer files. Every install has a **Setup & settings** screen: admin login, database details, folders, PHP, open site/admin/files, Ask Claude. Apps with a public folder (Laravel, Drupal, Symfony...) make the website serve it automatically; passwords are masked in install logs. wp-cli is downloaded automatically when missing |
 | **Applications** | Host Node.js, Python (Django/Flask/FastAPI), Java/Spring, Go, Ruby, .NET, Bun, Deno or any custom command as a service under the customer's own user, connected to a domain; Node.js version manager |
 | **Site tools** | Per site: URL rewrite presets for 29 frameworks/CMSs plus custom rules, run directory (`/public`), redirects and www/non-www, password-protected folders, hotlink protection, IP allow/deny, bad-bot blocking, basic WAF, rate limiting, custom error pages, index order, bandwidth limit, CORS and security headers, browser and FastCGI cache with purge, **visitor statistics** |
@@ -78,6 +81,16 @@ Not included: billing/payments, self sign-up, resellers.
 | **Panel security** | Secret **security entrance** URL, hashed passwords, login rate limiting, CSRF header check, operation log |
 
 ## Install on a VPS (Ubuntu 22.04/24.04 or Debian 11/12, fresh server recommended)
+
+One line, as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sanketgiri89/ECLATPANEL/main/get.sh | sudo bash
+```
+
+It installs everything, runs a self-test and prints your login URL, username and password. Run the same line again to update.
+
+Or from a copy of this folder:
 
 ```bash
 # copy the eclat-panel folder to the server (scp, git clone...), then:
