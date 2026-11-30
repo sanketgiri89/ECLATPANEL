@@ -1,7 +1,7 @@
 ---
-title: Claude Code - chat vs terminal, ask vs edit
+title: Claude Code - chat vs terminal, permission modes
 category: Claude Code
-summary: Choose between chat and the full terminal, and between read-only answers and letting Claude edit files.
+summary: Choose between chat and the full terminal, and between the permission modes.
 tags: claude, chat, terminal, ask, edit, read only, permissions, commands, bash, history, session
 related: claude-code, backups, git-deploy
 order: 71
@@ -15,13 +15,15 @@ order: 71
 | Follow-ups | Each message continues the same conversation until you click **New chat** | Like using Claude Code on your own computer |
 | History | Saved under **History**; reopen and continue any chat | Not saved in the panel |
 
-## Ask only vs Edit files (chat)
+## Permission modes (chat)
 
-- **Ask only**: Claude reads your code and answers, explains or plans, but **changes nothing**. Safe for exploring.
-- **Edit files**: Claude may create and edit files in the project folder. Use it once you know what you want changed.
-- **Let Claude run commands** (shown in Edit mode, if your plan allows it): Claude may also run shell commands in the project, for example `npm run build` or tests. Commands run as your own user, inside your account, never as root.
+- **Plan mode**: Claude reads your code and answers, explains or plans, but **changes nothing**. Safe for exploring.
+- **Ask before edits**: Claude makes the change, then the **Changes** card shows every edited file. Accept them, or revert all or single files. A restore point is always taken first.
+- **Auto-accept edits**: Claude edits files and the changes are kept (you can still undo the run from its Changes card).
+- **Bypass** (admins only, when the policy allows it): no restrictions inside the sandbox.
+- **Let Claude run commands** (in the options menu, if your plan allows it): Claude may also run shell commands in the project, for example `npm run build` or tests. Commands run as your own user, inside your account, never as root.
 
-A good routine: ask first ("how would you add a dark mode?"), then switch to Edit files ("do it").
+A good routine: ask in Plan mode first ("how would you add a dark mode?"), then switch to Ask before edits ("do it") and review the changes. Use **Review** in the chat header, or type `/review`, for a read-only code review of what changed.
 
 ## Writing good requests
 

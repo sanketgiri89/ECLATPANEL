@@ -27,12 +27,12 @@ Your sign-in is stored on the server for your panel account only, in a place you
 ## Your first request
 
 1. Pick the **project** at the top: one of your websites or applications. Claude only works inside that folder.
-2. Leave the mode on **Ask only** for your first questions, for example:
+2. Set the mode to **Plan mode** for your first questions (Claude reads and plans but changes nothing), for example:
    - "Explain how this site is structured."
    - "Why does the contact form not send email?"
 3. Press **Send** and watch Claude read files and answer.
 
-When you are happy with the plan, switch to **Edit files** and ask it to make the change. See [[claude-code-modes]] for the difference between the modes and between chat and terminal.
+When you are happy with the plan, switch to **Ask before edits** (you accept or revert each changed file afterwards) or **Auto-accept edits** and ask it to make the change. Pick the model (Opus, Sonnet, Haiku) and effort level next to the mode. Type `@` to attach a file and paste or drop screenshots. See [[claude-code-chat]] for everything in the chat. See [[claude-code-modes]] for the difference between the modes and between chat and terminal.
 
 You can also start Claude from a website: **Websites > Manage > Claude Code**.
 

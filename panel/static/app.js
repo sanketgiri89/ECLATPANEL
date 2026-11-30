@@ -25,7 +25,13 @@ const fmtBytes = (b) => { b = +b || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; 
 const fmtTime = (t) => t ? new Date(t * 1000).toLocaleString() : '';
 const fmtDate = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, {day: '2-digit', month: 'short', year: 'numeric'}) : '';
 const fmtUptime = (s) => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `${d}d ${h}h ${m}m`; };
-const empty = (icon, text) => `<div class="empty">${ic(icon)}${text}</div>`;
+// empty(icon, text[, action]) - action: {label, icon, click: '<selector of a button in the same view>'} or {label, icon, href: '#page'}
+const empty = (icon, text, act) => `<div class="empty"><span class="empty-ic">${ic(icon)}</span><div class="empty-t">${text}</div>${act ? (act.href
+  ? `<a class="btn primary" href="${esc(act.href)}">${act.icon ? ic(act.icon) : ''}${esc(act.label)}</a>`
+  : `<button class="btn primary" data-empty-click="${esc(act.click)}">${ic(act.icon || 'plus')}${esc(act.label)}</button>`) : ''}</div>`;
+const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isPhone = () => matchMedia('(max-width: 900px)').matches;
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
 const pill = (on, a = 'Active', b = 'Stopped') => `<span class="tag ${on ? 'ok' : 'bad'}">${on ? a : b}</span>`;
 let cleanups = [];
 const onLeave = (fn) => cleanups.push(fn);
@@ -37,7 +43,7 @@ async function api(method, url, body, isForm) {
     else { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   }
   let r;
-  try { r = await fetch(url, opt); } catch (e) { toast('Network error: ' + e.message, true); throw e; }
+  try { r = await fetch(url, opt); } catch (e) { setOffline(!navigator.onLine); toast(navigator.onLine ? 'Network error: ' + e.message : 'You are offline. Check your connection and try again.', true); throw e; }
   if (r.status === 401) { location.href = '/'; throw new Error('logged out'); }
   const j = await r.json().catch(() => ({status: false, msg: `Server error (${r.status})`}));
   if (!j.status) { toast(j.msg, true); throw new Error(j.msg); }
@@ -48,11 +54,12 @@ const POST = (u, b = {}) => api('POST', u, b);
 
 function toast(msg, bad) {
   const t = document.createElement('div'), ms = bad ? 7000 : 3200;
-  t.className = 'toast' + (bad ? ' bad' : '');
+  t.className = 'toast' + (bad ? ' bad' : ''); t.setAttribute('role', bad ? 'alert' : 'status');
   t.innerHTML = `${ic(bad ? 'alert' : 'check')}<span></span><i class="tbar" style="animation-duration:${ms}ms"></i>`;
   t.querySelector('span').textContent = msg;
   $('#toasts').appendChild(t);
-  const kill = () => { t.classList.add('out'); setTimeout(() => t.remove(), 250); };
+  let gone = false;
+  const kill = () => { if (gone) return; gone = true; t.classList.add('out'); setTimeout(() => t.remove(), reducedMotion() ? 0 : 260); };
   t.onclick = kill;
   setTimeout(kill, ms);
 }
@@ -61,7 +68,7 @@ function toast(msg, bad) {
 function countUp(node, to, dur = 900) {
   if (!node) return;
   const from = +node.dataset.v || 0; node.dataset.v = to;
-  if (from === to) { node.textContent = to; return; }
+  if (from === to || reducedMotion()) { node.textContent = to; return; }
   const t0 = performance.now();
   const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     node.textContent = Math.round(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
@@ -84,34 +91,108 @@ function spark(cv, data, color, max = 100) {
 function modal({title, body, wide, okText = 'Save', cancelText = 'Cancel', onOk, footer = true, danger}) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}"><div class="modal-h"><b>${esc(title)}</b><button data-x aria-label="Close">&times;</button></div>
+  bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" tabindex="-1"><div class="modal-h"><b>${esc(title)}</b><button data-x aria-label="Close">&times;</button></div>
     <div class="modal-b">${body}</div>${footer ? `<div class="modal-f"><button class="btn" data-x>${esc(cancelText)}</button>${onOk ? `<button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okText)}</button>` : ''}</div>` : ''}</div>`;
-  const close = () => { bg.remove(); m.onClose && m.onClose(); };
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    if (reducedMotion() || !bg.isConnected) bg.remove();
+    else { bg.classList.add('closing'); setTimeout(() => bg.remove(), 170); }
+    m.onClose && m.onClose();
+  };
   const m = {root: bg, close, onClose: null};
   $$('[data-x]', bg).forEach((b) => b.onclick = close);
   bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  bg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); close(); } });
+  sheetDrag(bg, close);
   if (onOk) {
     const okBtn = $('[data-ok]', bg);
     const run = async () => {
-      okBtn.disabled = true;
-      try { if ((await onOk(bg, m)) !== false) close(); } catch (e) { /* toast shown */ } finally { okBtn.disabled = false; }
+      if (okBtn.disabled) return;
+      formError(bg, '');
+      if (!validateForm($('.modal-b', bg))) return;
+      okBtn.disabled = true; okBtn.classList.add('busy');
+      try { if ((await onOk(bg, m)) !== false) close(); } catch (e) { formError(bg, e && e.message); } finally { okBtn.disabled = false; okBtn.classList.remove('busy'); }
     };
     okBtn.onclick = run;
     $$('input', bg).forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); }));
   }
   $('#modal-root').appendChild(bg);
-  const f = $('input:not([type=checkbox]),textarea,select', bg); if (f) f.focus();
+  const f = $('input:not([type=checkbox]),textarea,select', bg);
+  if (f && !isTouch()) f.focus(); else $('.modal', bg).focus({preventScroll: true});   // phones: don't pop the keyboard over a fresh sheet
   return m;
 }
 const confirmBox = (msg, okText = 'Confirm') => new Promise((res) => {
   let done = false;
-  const m = modal({title: 'Please confirm', body: `<p style="margin:0">${msg}</p>`, okText, danger: /delete|stop|reboot|clear|uninstall|disable/i.test(okText),
+  const danger = /delete|remove|stop|reboot|clear|uninstall|disable|revoke|suspend|reset|drop|kill|terminate|destroy/i.test(okText);
+  const m = modal({title: danger ? 'Are you sure?' : 'Please confirm', okText, danger,
+    body: `<div class="confirm-b ${danger ? 'bad' : ''}"><span class="confirm-ic">${ic(danger ? 'alert' : 'info')}</span><div class="confirm-t">${msg}</div></div>`,
     onOk: () => { done = true; res(true); }});
+  m.root.classList.add('is-confirm');
   m.onClose = () => { if (!done) res(false); };
 });
 const formData = (root) => { const o = {}; $$('[name]', root).forEach((i) => { o[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); return o; };
 const genPw = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(16))].map((x) => a[x % a.length]).join(''); };
-const copy = (t) => navigator.clipboard?.writeText(t).then(() => toast('Copied')).catch(() => {});
+// copy(text): clipboard API on secure origins, textarea fallback on plain-http panels; flashes the element that was tapped
+let _lastTap = null;
+document.addEventListener('pointerdown', (e) => { _lastTap = e.target.closest?.('button, a, .copy, code, [data-copy]') || null; }, true);
+const copy = (t) => {
+  const src = _lastTap, ok = () => {
+    toast('Copied to clipboard');
+    if (src && src.isConnected) { src.classList.remove('copied'); void src.offsetWidth; src.classList.add('copied'); setTimeout(() => src.classList.remove('copied'), 1300); }
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta); ta.select(); let done = false;
+    try { done = document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.parentNode.removeChild(ta);
+    if (done) ok(); else toast('Copy failed - select the text and copy it manually', true);
+  };
+  return navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t).then(ok).catch(fallback) : Promise.resolve(fallback());
+};
+// inline form validation for modals: native constraints (required, pattern, type=email, min/max) shown under each field
+function validateForm(root) {
+  if (!root) return true;
+  let first = null;
+  $$('input, select, textarea', root).forEach((i) => {
+    if (!i.willValidate || i.checkValidity()) return;
+    fieldError(i, i.validationMessage || 'Please check this field'); first = first || i;
+  });
+  if (first) { first.focus(); first.scrollIntoView({block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth'}); }
+  return !first;
+}
+// fieldError(input, msg): show a message under one field (cleared as soon as the user edits it). Feature views may call it.
+function fieldError(i, msg) {
+  i.classList.add('is-invalid'); i.setAttribute('aria-invalid', 'true');
+  const host = i.closest('label') || i.parentElement;
+  let s = $(':scope > .field-err', host);
+  if (!s) { s = document.createElement('small'); s.className = 'field-err'; host.appendChild(s); }
+  s.textContent = msg;
+  const clear = () => { i.classList.remove('is-invalid'); i.removeAttribute('aria-invalid'); if (s.parentNode) s.parentNode.removeChild(s); i.removeEventListener('input', clear); i.removeEventListener('change', clear); };
+  i.addEventListener('input', clear); i.addEventListener('change', clear);
+}
+function formError(bg, msg) {
+  const b = $('.modal-b', bg); if (!b) return;
+  const old = $(':scope > .form-err', b); if (old) old.parentNode.removeChild(old);
+  if (!msg) return;
+  b.insertAdjacentHTML('afterbegin', `<div class="form-err" role="alert">${ic('alert')}<span></span></div>`);
+  $('.form-err span', b).textContent = msg; b.scrollTop = 0;
+  $$('#toasts .toast.bad').forEach((t) => { if (t.textContent.trim() === String(msg).trim()) t.click(); });   // shown inline instead
+}
+// bottom sheets (phones): drag the sheet header down to dismiss
+function sheetDrag(bg, close) {
+  const sheet = () => $('.modal', bg);
+  let y0 = null, dy = 0;
+  bg.addEventListener('touchstart', (e) => {
+    if (!isPhone() || !e.target.closest('.modal-h') || e.target.closest('button')) return;
+    y0 = e.touches[0].clientY; dy = 0; sheet().style.transition = 'none';
+  }, {passive: true});
+  bg.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet().style.transform = `translateY(${dy}px)`; }, {passive: true});
+  bg.addEventListener('touchend', () => {
+    if (y0 === null) return; y0 = null; const s = sheet(); s.style.transition = '';
+    if (dy > Math.min(140, s.offsetHeight * .3)) { s.style.transform = 'translateY(100%)'; close(); } else s.style.transform = '';
+  });
+}
 
 function watchTask(tid, title, done) {
   const m = modal({title, wide: true, body: '<pre class="log">Starting…</pre>', cancelText: 'Close'});
@@ -289,7 +370,7 @@ views.dashboard = async (el) => {
       <td><div class="name-cell"><span class="ni">${s.type === 'php' ? logo('php') : s.type === 'proxy' ? logo('nodejs') : ic('globe')}</span><div><b>${esc(s.domain)}</b>${s.aliases ? `<br><small class="muted">${esc(s.aliases)}</small>` : ''}</div></div></td>
       <td>${s.type === 'php' ? `<span class="tag blue">PHP ${esc(s.php)}</span>` : s.type === 'proxy' ? `<span class="tag violet">Proxy :${s.proxy_port}</span>` : '<span class="tag">Static</span>'}</td>
       <td>${s.ssl ? `<span class="tag ok">${ic('lock')}Secured</span>` : '<span class="tag warn">No SSL</span>'}</td>
-      <td class="num">${fmtDate(s.created)}</td><td>${pill(s.enabled, 'Active', 'Paused')}</td></tr>`).join('')}</table>` : empty('globe', 'No websites yet. Use “Create New” to add your first site.');
+      <td class="num">${fmtDate(s.created)}</td><td>${pill(s.enabled, 'Active', 'Paused')}</td></tr>`).join('')}</table>` : empty('globe', 'No websites yet. Add your first site to get started.', {label: 'Add website', click: '#dn-add'});
   }
   async function procs() {
     const p = await GET('/api/dashboard/processes');
@@ -319,7 +400,7 @@ views.sites = async (el) => {
       <td>${s.ssl ? `<span class="tag ok" title="${esc(s.ssl_expiry)}">${ic('lock')}${s.ssl_type === 'custom' ? 'Custom' : "Let's Encrypt"}</span>` : `<button class="link" data-ssl="${s.id}"><span class="tag warn">Enable SSL</span></button>`}</td>
       <td><a href="#files" data-root="${esc(s.root_v)}" class="muted">${esc(s.root)}</a></td>
       <td class="acts"><button class="link" data-set="${s.id}">Manage</button><button class="link" data-wp="${s.id}">WordPress</button><button class="link red" data-del="${s.id}">Delete</button></td></tr>`).join('')}</table>`
-      : empty('globe', 'No websites yet. Click “Add website” to create your first one.');
+      : empty('globe', 'No websites yet. Create your first one in under a minute.', {label: 'Add website', click: '#add'});
   };
   const load = async () => { rows = await GET('/api/sites/'); render(); };
   $('#q', el).oninput = render;
@@ -475,7 +556,7 @@ views.databases = async (el) => {
       <td><div class="name-cell"><span class="ni">${ic('db')}</span><div><b>${esc(d.name)}</b>${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</div></div></td><td>${esc(d.username)}</td>
       <td><button class="link" data-show="${d.id}">••••••••</button></td><td><span class="tag">${esc(d.host)}</span></td><td>${fmtBytes(d.size)}</td>
       <td class="acts"><button class="link" data-bk="${d.id}">Backup / Import</button><button class="link" data-pw="${d.id}">Password</button><button class="link red" data-del="${d.id}">Delete</button></td></tr>`).join('')}</table>`
-      : empty('db', 'No databases yet');
+      : empty('db', 'No databases yet', {label: 'Add database', click: '#add'});
   };
   $('#add', el).onclick = () => addDb(load);
   el.onclick = async (e) => {
@@ -525,7 +606,7 @@ views.mail = async (el) => {
       <div class="card sc"><div class="sc-h"><span class="ico">${ic('inbox')}</span>Mailboxes</div><div class="big">${st.counts.mailboxes}</div></div>
       <div class="card sc"><div class="sc-h"><span class="ico">${ic('forward')}</span>Forwarders</div><div class="big">${st.counts.forwards}</div></div>
       <div class="card sc"><div class="sc-h"><span class="ico">${ic('mail')}</span>Webmail</div><div style="margin-top:16px">${st.webmail
-        ? `<a class="btn primary" target="_blank" rel="noopener" href="http://${esc(location.hostname)}:8090/">${ic('mail')}Open webmail</a>` : '<a class="btn" href="#apps">Install Roundcube</a>'}</div></div>
+        ? `<a class="btn primary" href="#mailpro">${ic('mail')}Open webmail</a>` : '<a class="btn" href="#apps">Install Roundcube</a>'}</div></div>
     </div>
     <div class="card" style="margin-top:18px"><div class="tabs" id="mt"><button data-t="boxes" class="on">Mailboxes</button><button data-t="domains">Domains & DNS</button><button data-t="fwd">Forwarders</button><button data-t="cfg">Settings & clients</button></div><div id="mc"></div></div>`;
   const c = $('#mc', el);
@@ -583,7 +664,7 @@ views.mail = async (el) => {
         <button class="btn primary" id="sv">Save</button></div>` : ''}
         <div><h3>${ic('info')}Email client settings</h3><div class="kv">
           <span>Username</span><span>Full email address</span><span>IMAP</span><span>${esc(st.hostname)} · 993 (SSL)</span><span>POP3</span><span>${esc(st.hostname)} · 995 (SSL)</span>
-          <span>SMTP</span><span>${esc(st.hostname)} · 465 (SSL) or 587 (STARTTLS)</span><span>Webmail</span><span>http://${esc(location.hostname)}:8090</span><span>Server IP</span><span>${esc(st.ip)}</span></div></div></div>`;
+          <span>SMTP</span><span>${esc(st.hostname)} · 465 (SSL) or 587 (STARTTLS)</span><span>Webmail</span><span>https://your-domain/webmail/ (turn on in Email pro)</span><span>Server IP</span><span>${esc(st.ip)}</span></div></div></div>`;
       if ($('#sv', c)) $('#sv', c).onclick = async () => { const f = formData(c); if (!f.site_id) delete f.site_id; const j = await POST('/api/mail/settings', f); toast(j.msg); };
     },
   };
@@ -609,7 +690,7 @@ views.ftp = async (el) => {
     $('#fn', el).innerHTML = d.installed ? '' : `<div class="hero-note">${ic('info')}<div>Install <b>Pure-FTPd</b> from the <a href="#apps">App Store</a> to enable FTP accounts.</div></div>`;
     $('#tbl', el).innerHTML = d.users.length ? `<table><tr><th>Username</th><th>Folder</th><th>Note</th><th>Created</th><th>Actions</th></tr>${d.users.map((u) => `<tr>
       <td><div class="name-cell"><span class="ni">${ic('user')}</span><b>${esc(u.username)}</b></div></td><td class="muted">${esc(u.home)}</td><td>${esc(u.note)}</td><td class="num">${fmtDate(u.created)}</td>
-      <td class="acts"><button class="link" data-pw="${u.id}">Password</button><button class="link red" data-del="${u.id}" data-u="${esc(u.username)}">Delete</button></td></tr>`).join('')}</table>` : empty('upload', 'No FTP accounts');
+      <td class="acts"><button class="link" data-pw="${u.id}">Password</button><button class="link red" data-del="${u.id}" data-u="${esc(u.username)}">Delete</button></td></tr>`).join('')}</table>` : empty('upload', 'No FTP accounts yet', {label: 'Create FTP account', click: '#add'});
   };
   $('#add', el).onclick = () => addFtp(load);
   el.onclick = async (e) => {
@@ -904,7 +985,7 @@ views.cron = async (el) => {
       <td><div class="name-cell"><span class="ni">${ic('clock')}</span><b>${esc(j.name)}</b></div></td><td><code>${esc(j.schedule)}</code></td><td class="wrap"><code>${esc(j.command)}</code></td>
       <td><button class="link" data-tg="${j.id}">${pill(j.enabled, 'Enabled', 'Paused')}</button></td>
       <td class="acts"><button class="link" data-run="${j.id}">Run now</button><button class="link" data-log="${j.id}">Log</button><button class="link" data-ed="${j.id}">Edit</button><button class="link red" data-del="${j.id}">Delete</button></td></tr>`).join('')}</table>`
-      : empty('clock', 'No cron jobs');
+      : empty('clock', 'No cron jobs yet', {label: 'Add cron job', click: '#add'});
   };
   $('#add', el).onclick = () => cronEdit(null, load);
   el.onclick = async (e) => {
@@ -1041,7 +1122,7 @@ async function customerDash(el) {
     <td><div class="name-cell"><span class="ni">${s.type === 'php' ? logo('php') : s.type === 'proxy' ? logo('nodejs') : ic('globe')}</span><b>${esc(s.domain)}</b></div></td>
     <td>${s.type === 'php' ? `<span class="tag blue">PHP ${esc(s.php)}</span>` : s.type === 'proxy' ? `<span class="tag violet">Node app</span>` : '<span class="tag">Static</span>'}</td>
     <td>${s.ssl ? `<span class="tag ok">${ic('lock')}Secured</span>` : '<span class="tag warn">No SSL</span>'}</td><td>${pill(s.enabled, 'Active', 'Paused')}</td></tr>`).join('')}</table>`
-    : empty('globe', 'You have no websites yet. Click “Add website” to launch your first one.');
+    : empty('globe', 'You have no websites yet. Launch your first one now.', {label: 'Add website', click: '[data-qa="0"]'});
 }
 
 // ---------------------------------------------------------------- admin: customers
@@ -1066,7 +1147,7 @@ views.customers = async (el) => {
       <td>${pill(c.status === 'active', 'Active', 'Suspended')}</td><td class="num">${fmtDate(c.created)}</td>
       <td class="acts"><button class="link" data-imp="${c.id}">Log in as</button><button class="link" data-ed="${c.id}">Edit</button>
         <button class="link" data-sus="${c.id}">${c.status === 'active' ? 'Suspend' : 'Reactivate'}</button><button class="link red" data-del="${c.id}">Delete</button></td></tr>`; }).join('')}</table>`
-      : empty('users', 'No customers yet. Create your first hosting account.');
+      : empty('users', 'No customers yet. Create your first hosting account.', {label: 'New customer', click: '#add'});
   };
   $('#q', el).oninput = render;
   render();
@@ -1118,7 +1199,7 @@ views.plans = async (el) => {
         <span>FTP accounts</span><span>${p.max_ftp}</span><span>Cron jobs</span><span>${p.max_cron}</span><span>Disk</span><span>${p.disk_mb >= 1024 ? (p.disk_mb / 1024).toFixed(0) + ' GB' : p.disk_mb + ' MB'}</span>
         <span>PHP workers</span><span>${p.php_workers}</span></div>
       <div class="pills" style="margin-top:6px">${PLAN_FLAGS.map(([k, l]) => `<span class="tag ${p[k] ? 'ok' : ''}">${ic(p[k] ? 'check' : 'ban')}${l}</span>`).join('')}</div>
-      <div class="ft"><button class="btn sm" data-ed="${p.id}">Edit</button><button class="btn sm danger" data-del="${p.id}">Delete</button></div></div>`).join('') || empty('tag', 'No plans yet')}</div>`;
+      <div class="ft"><button class="btn sm" data-ed="${p.id}">Edit</button><button class="btn sm danger" data-del="${p.id}">Delete</button></div></div>`).join('') || empty('tag', 'No plans yet', {label: 'New plan', click: '#add'})}</div>`;
   $('#add', el).onclick = () => modal({title: 'New hosting plan', wide: true, okText: 'Create plan',
     body: planForm({max_sites: 1, max_dbs: 2, max_mail: 5, max_ftp: 1, max_cron: 2, disk_mb: 5120, php_workers: 4}),
     onOk: async (r) => { const j = await POST('/api/accounts/plans', formData(r)); toast(j.msg); reload(); }});
@@ -1156,10 +1237,16 @@ const NAV_ICON = {dashboard: 'grid', sites: 'globe', databases: 'db', mail: 'mai
   services: 'server', firewall: 'shield', cron: 'clock', terminal: 'term', logs: 'list', settings: 'gear'};
 let ME = {username: '', hostname: ''};
 
+const SK_TILES = new Set(['apps', 'plans', 'market', 'appmanager', 'php', 'appearance', 'installer', 'docs', 'runtimes']);
 function skeleton(name) {
-  if (name === 'dashboard') return `<div class="sk" style="height:190px;margin-bottom:18px"></div><div class="sk-grid">${'<div class="sk"></div>'.repeat(4)}</div>${'<div class="sk sk-row"></div>'.repeat(4)}`;
-  return `<div class="sk" style="height:46px;width:220px;border-radius:999px"></div>${'<div class="sk sk-row"></div>'.repeat(6)}`;
+  const row = (i) => `<div class="sk-line" style="--d:${i * 60}ms"><span class="sk sk-av"></span><span class="sk sk-tx" style="width:${38 + (i * 17) % 30}%"></span><span class="sk sk-tx sk-sm"></span><span class="sk sk-pill"></span></div>`;
+  if (name === 'dashboard') return `<div class="sk" style="height:190px;margin-bottom:18px"></div><div class="sk-grid">${'<div class="sk"></div>'.repeat(4)}</div>
+    <div class="sk-card">${[0, 1, 2, 3].map(row).join('')}</div>`;
+  if (SK_TILES.has(name)) return `<div class="sk sk-bar"></div><div class="sk-tiles">${[0, 1, 2, 3, 4, 5].map((i) => `<div class="sk-tile" style="--d:${i * 50}ms"><span class="sk sk-av"></span><span class="sk sk-tx"></span><span class="sk sk-tx sk-sm"></span></div>`).join('')}</div>`;
+  return `<div class="sk sk-bar"></div><div class="sk-card">${[0, 1, 2, 3, 4, 5].map(row).join('')}</div>`;
 }
+const viewError = (e) => `<div class="card view-err">${empty('alert', `<b>This page could not be loaded.</b><br><span class="muted">${esc((e && e.message) || 'Unexpected error')}</span>`)}
+  <div style="text-align:center;margin-top:-28px;padding-bottom:20px"><button class="btn primary" data-retry>${ic('refresh')}Try again</button></div></div>`;
 
 async function route() {
   cleanups.forEach((f) => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
@@ -1171,16 +1258,25 @@ async function route() {
   if (name === 'dashboard' && !isAdmin()) { heading = 'Your <em>hosting.</em>'; sub = 'Your websites, email, files and plan usage at a glance'; }
   $('#title').textContent = crumb;
   document.title = `${crumb} · Eclatrecon Panel`;
-  document.body.classList.remove('nav-open');
+  setNav(false);
+  document.body.classList.toggle('can-back', name !== 'dashboard'); $('#back').hidden = name === 'dashboard';
+  document.body.dataset.route = name;
   const el = $('#view');
   el.innerHTML = `<div class="eyebrow"><span>Eclatrecon · ${esc(isAdmin() ? (ME.hostname || 'Server') : ME.username)}</span><span class="st">All systems live</span></div>
     <div class="page-h"><div style="flex:1;min-width:240px"><h1>${heading}</h1><p>${esc(sub)}</p></div>${name === 'terminal' ? '' : createMenu()}</div>
     <div id="vc">${skeleton(name)}</div>`;
   bindCreate(el);
   const vc = $('#vc', el);
+  if (!reducedMotion()) { el.classList.remove('v-enter'); void el.offsetWidth; el.classList.add('v-enter'); }
   window.scrollTo({top: 0});
-  try { await views[name](vc); } catch (e) { console.error(e); }
+  const gen = ++routeGen; UX.routeAt = Date.now(); UX.route = name;
+  vc.setAttribute('aria-busy', 'true');
+  try { await views[name](vc); } catch (e) {
+    console.error(e);
+    if (gen === routeGen && vc.isConnected && $('.sk', vc)) { vc.innerHTML = viewError(e); $('[data-retry]', vc).onclick = () => route(); }
+  } finally { vc.removeAttribute('aria-busy'); }
 }
+let routeGen = 0;
 
 async function sideDisk() {
   if (!isAdmin()) {
@@ -1202,11 +1298,12 @@ function paletteItems() {
   CREATE.forEach(([i, l, fn]) => items.push({g: 'Create', icon: i, label: `New ${l.toLowerCase()}`, hint: '', run: fn}));
   [['wp', 'Install WordPress', () => { location.hash = 'sites'; toast('Click “WordPress” next to a site to install it'); }],
     ['lock', 'Issue free SSL certificate', () => { location.hash = 'sites'; toast('Click “Enable SSL” next to a site'); }],
-    ['code', 'Install a PHP version', () => { location.hash = 'php'; }], ['mail', 'Open webmail', () => window.open(`http://${location.hostname}:8090/`, '_blank', 'noopener')],
+    ['code', 'Install a PHP version', () => { location.hash = 'php'; }], ['mail', 'Open webmail', () => { location.hash = 'mailpro'; }],
     ['db', 'Open phpMyAdmin', () => window.open(`http://${location.hostname}:888/`, '_blank', 'noopener')],
     ...(isAdmin() ? [['refresh', 'Restart Nginx', async () => { const j = await POST('/api/services/nginx/restart'); toast(j.msg); }],
       ['users', 'New customer', () => { location.hash = 'customers'; }]] : []),
     ['lock', 'Set up two-factor login', () => { location.hash = 'settings'; }],
+    ['info', 'Keyboard shortcuts', () => shortcutsHelp()], ['play', 'Take the product tour', () => startTour(true)],
     ['logout', 'Log out', async () => { await POST('/api/auth/logout'); location.href = '/'; }]]
     .forEach(([i, l, fn]) => items.push({g: 'Actions', icon: i, label: l, hint: '', run: fn}));
   return items;
@@ -1267,7 +1364,7 @@ async function loadNotifs(open) {
 
 // ------------------------------------------------------------------ micro-interactions
 document.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest('.btn, .qa'); if (!b || b.disabled) return;
+  const b = e.target.closest('.btn, .qa'); if (!b || b.disabled || reducedMotion()) return;
   const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), sp = document.createElement('span');
   sp.className = 'rip'; sp.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
   b.appendChild(sp); setTimeout(() => sp.remove(), 600);
@@ -1291,8 +1388,8 @@ function syncTabbar() {
   const v = (location.hash.slice(1) || 'dashboard').split('?')[0];
   $$('#tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
 }
-$('#scrim').onclick = () => document.body.classList.remove('nav-open');
-$('#tab-more').onclick = (e) => { e.stopPropagation(); document.body.classList.add('nav-open'); };
+$('#scrim').onclick = () => setNav(false);
+$('#tab-more').onclick = (e) => { e.stopPropagation(); setNav(true); };
 $('#tab-new').onclick = () => {
   const m = modal({title: 'Create new', cancelText: 'Close', body: `<div class="qa-row" style="margin:0;grid-template-columns:1fr 1fr">${CREATE.map(([i, l], k) =>
     `<button class="qa" data-k="${k}"><span class="qi">${ic(i)}</span>${l}</button>`).join('')}</div>`});
@@ -1301,12 +1398,255 @@ $('#tab-new').onclick = () => {
 window.addEventListener('hashchange', syncTabbar);
 syncTabbar();
 
+
+// ================================================================== UX layer: drawer, header, shortcuts, tour, offline, pull-to-refresh
+const UX = {route: '', routeAt: 0, depth: 0};
+// shell elements added in UX v2; created here too so a server still serving a cached older index.html keeps working
+(() => {
+  if (!$('#back')) $('#menu').insertAdjacentHTML('afterend', `<button id="back" class="icon-btn" aria-label="Back" hidden>${ic('chevl')}</button>`);
+  if (!$('#kb-help')) $('#logout').insertAdjacentHTML('beforebegin', `<button id="kb-help">${ic('info')}Keyboard shortcuts<kbd>?</kbd></button><button id="tour-start">${ic('play')}Take the tour</button>`);
+  if (!$('#offline')) document.body.insertAdjacentHTML('beforeend', `<div id="offline" role="status" hidden>${ic('alert')}<span>You are offline. Changes will not be saved until the connection is back.</span></div>`);
+  if (!$('#ptr')) document.body.insertAdjacentHTML('beforeend', `<div id="ptr" aria-hidden="true">${ic('refresh')}</div>`);
+  $('#menu').setAttribute('aria-controls', 'side'); $('#menu').setAttribute('aria-expanded', 'false');
+})();
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+function setNav(open) {
+  document.body.classList.toggle('nav-open', open);
+  const m = $('#menu'); if (m) m.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) setTimeout(() => $('#nav a.on, #nav a')?.focus({preventScroll: true}), 50);
+}
+// in-app back button (phones/tablets): history.back() when we navigated inside the panel, else Overview
+window.addEventListener('hashchange', () => { UX.depth++; });
+$('#back').onclick = () => { if (UX.depth > 0 && history.length > 1) { UX.depth -= 2; history.back(); } else location.hash = 'dashboard'; };
+
+// drawer: swipe left to close, Escape to close
+(() => {
+  const side = $('#side'); let x0 = null, y0 = 0, dx = 0, horiz = null;
+  side.addEventListener('touchstart', (e) => { if (!document.body.classList.contains('nav-open')) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; }, {passive: true});
+  side.addEventListener('touchmove', (e) => {
+    if (x0 === null) return;
+    const ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+    if (horiz === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) horiz = Math.abs(ddx) > Math.abs(ddy);
+    if (!horiz) return;
+    dx = Math.min(0, ddx); side.style.transition = 'none'; side.style.transform = `translateX(${dx}px)`;
+  }, {passive: true});
+  side.addEventListener('touchend', () => {
+    if (x0 === null) return; x0 = null; side.style.transition = ''; side.style.transform = '';
+    if (horiz && dx < -70) setNav(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) setNav(false); });
+})();
+
+// header condenses once the page scrolls; phone tab bar hides while scrolling down
+(() => {
+  let lastY = 0, ticking = false;
+  const upd = () => {
+    ticking = false;
+    const y = window.scrollY, b = document.body;
+    if (y > 24) b.classList.add('scrolled'); else if (y < 4) b.classList.remove('scrolled');
+    if (isPhone() && !b.classList.contains('nav-open')) b.classList.toggle('tb-hide', y > lastY + 4 && y > 120 ? true : y < lastY - 4 ? false : b.classList.contains('tb-hide'));
+    lastY = y;
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, {passive: true});
+})();
+
+// offline banner
+function setOffline(off) {
+  const b = $('#offline'); if (!b) return;
+  if (off === b.hidden) { b.hidden = !off; document.body.classList.toggle('is-offline', off); }
+}
+window.addEventListener('offline', () => setOffline(true));
+window.addEventListener('online', () => { if (!$('#offline').hidden) { setOffline(false); toast('Back online'); } });
+if (!navigator.onLine) setOffline(true);
+
+// empty-state primary actions click the matching toolbar button of the same view
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-empty-click]'); if (!b) return;
+  const root = b.closest('#vc, .modal-b') || document, t = $(b.dataset.emptyClick, root) || $(b.dataset.emptyClick);
+  if (t && t !== b) t.click();
+});
+
+// tabs: sliding indicator, fade edges when they scroll, remember the last tab per page
+const tabKey = (b) => b.dataset.tab || b.dataset.t || b.dataset.k || b.textContent.trim();
+function inkTabs(root = document) {
+  $$('.tabs', root).forEach((t) => {
+    const on = $(':scope > button.on, :scope > a.on', t);
+    if (!on || !on.offsetWidth) { t.classList.remove('has-ink'); return; }
+    t.classList.add('has-ink');
+    t.style.setProperty('--ink-x', on.offsetLeft + 'px'); t.style.setProperty('--ink-w', on.offsetWidth);
+    fadeEdges(t);
+  });
+  $$('.pills', root).forEach(fadeEdges);
+}
+function fadeEdges(t) {
+  const over = t.scrollWidth > t.clientWidth + 2;
+  t.classList.toggle('fade-l', over && t.scrollLeft > 4);
+  t.classList.toggle('fade-r', over && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
+  if (over && !t._fe) { t._fe = 1; t.addEventListener('scroll', () => fadeEdges(t), {passive: true}); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.tabs > button, .tabs > a, .pills > button'); if (!b) return;
+  requestAnimationFrame(() => {
+    inkTabs(b.closest('.modal, #vc, body') || document);
+    if (b.scrollIntoView && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.scrollIntoView({block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'auto' : 'smooth'});
+  });
+  const t = b.closest('#vc .tabs');
+  if (t && e.isTrusted) { const i = $$('#vc .tabs').indexOf(t); lsSet(`ec_tab:${UX.route}:${i}`, tabKey(b)); }
+});
+function restoreTabs(vc) {
+  if (Date.now() - UX.routeAt > 4000) return;
+  $$('.tabs', vc).forEach((t, i) => {
+    if (t._ux) return; t._ux = 1;
+    const want = lsGet(`ec_tab:${UX.route}:${i}`); if (!want) return;
+    const b = $$(':scope > button', t).find((x) => tabKey(x) === want);
+    if (b && !b.classList.contains('on') && !b.disabled && !b.hidden) setTimeout(() => { if (b.isConnected) b.click(); }, 0);
+  });
+}
+
+// count-up for static stat numbers (".sc .big" / ".stat .num"); stops if a view rewrites the number itself
+const _counted = new WeakSet();
+function countStats(root) {
+  if (reducedMotion() || Date.now() - UX.routeAt > 2500) return;
+  $$('.sc .big, .stat .num', root).forEach((n) => {
+    if (_counted.has(n) || $('.num-anim', n)) return; _counted.add(n);
+    const tn = [...n.childNodes].find((c) => c.nodeType === 3 && c.nodeValue.trim()); if (!tn) return;
+    const m = /^(\s*)(\d{1,6})(\s*)$/.exec(tn.nodeValue); if (!m || +m[2] < 2) return;
+    const to = +m[2], t0 = performance.now(), dur = Math.min(900, 400 + to * 8);
+    let cur = tn.nodeValue;
+    const step = (t) => {
+      if (tn.nodeValue !== cur) return;                      // someone else updated it: stop
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      cur = tn.nodeValue = m[1] + Math.round(to * e) + m[3];
+      if (p < 1) requestAnimationFrame(step);
+    };
+    cur = tn.nodeValue = m[1] + '0' + m[3]; requestAnimationFrame(step);
+  });
+}
+let _enhQ = false;
+function enhance() {
+  if (_enhQ) return; _enhQ = true;
+  requestAnimationFrame(() => {
+    _enhQ = false;
+    const vc = $('#vc'); if (vc) { restoreTabs(vc); countStats(vc); }
+    inkTabs();
+  });
+}
+new MutationObserver(enhance).observe(document.body, {childList: true, subtree: true});
+window.addEventListener('resize', () => inkTabs(), {passive: true});
+
+// pull to refresh (touch screens, list pages)
+(() => {
+  const NO_PTR = new Set(['terminal', 'files', 'claude', 'shell', 'ssh', 'logcenter']);
+  const ind = $('#ptr'); let y0 = null, dy = 0, armed = false;
+  const allowed = () => isTouch() && window.scrollY <= 0 && !NO_PTR.has(UX.route) && !$('.modal-bg, .cmdk-bg, .tour') && !document.body.classList.contains('nav-open');
+  document.addEventListener('touchstart', (e) => {
+    if (!allowed() || e.touches.length > 1 || e.target.closest('textarea, input, select, pre, .xterm, [contenteditable], #tabbar, #side, .no-ptr')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; armed = false;
+  }, {passive: true});
+  document.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    if (window.scrollY > 0) { y0 = null; ind.style.transform = ''; ind.classList.remove('show'); return; }
+    dy = e.touches[0].clientY - y0; if (dy <= 0) { ind.classList.remove('show'); return; }
+    const d = Math.min(90, dy * .5); armed = d > 62;
+    ind.classList.add('show'); ind.classList.toggle('armed', armed);
+    ind.style.transform = `translate(-50%, ${d}px) rotate(${d * 4}deg)`;
+  }, {passive: true});
+  document.addEventListener('touchend', () => {
+    if (y0 === null) return; y0 = null;
+    if (armed) {
+      ind.classList.add('spin'); ind.style.transform = 'translate(-50%, 56px)';
+      Promise.resolve(route()).finally(() => setTimeout(() => { ind.classList.remove('spin', 'show', 'armed'); ind.style.transform = ''; }, 250));
+    } else { ind.classList.remove('show', 'armed'); ind.style.transform = ''; }
+  });
+})();
+
+// keyboard shortcuts: ? help, g + letter to jump
+const GO_KEYS = [['d', 'dashboard'], ['s', 'sites'], ['b', 'databases'], ['m', 'mail'], ['f', 'files'], ['c', 'cron'], ['k', 'backups'], ['l', 'logs'], ['t', 'settings'],
+  ['u', 'customers'], ['a', 'apps'], ['e', 'services']];
+const canGo = (k) => views[k] && PAGES[k] && (isAdmin() || !ADMIN_PAGES.has(k));
+function shortcutsHelp() {
+  if ($('.modal-bg.kb')) return;
+  const row = (k, l) => `<div class="kb-row"><span>${l}</span><span>${k}</span></div>`;
+  const m = modal({title: 'Keyboard shortcuts', cancelText: 'Close', body: `<div class="kb-grid"><div><h4>General</h4>
+    ${row('<kbd>Ctrl</kbd> <kbd>K</kbd>', 'Search or jump to')}${row('<kbd>/</kbd>', 'Search')}${row('<kbd>?</kbd>', 'This help')}${row('<kbd>Esc</kbd>', 'Close dialog or menu')}
+    ${row('<kbd>Enter</kbd>', 'Save the open dialog')}</div>
+    <div><h4>Go to</h4>${GO_KEYS.filter(([, v]) => canGo(v)).map(([k, v]) => row(`<kbd>G</kbd> <kbd>${k.toUpperCase()}</kbd>`, esc(PAGES[v][0]))).join('')}</div></div>`});
+  m.root.classList.add('kb');
+}
+(() => {
+  let g = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable
+      || document.activeElement.closest?.('.xterm')) return;
+    if ($('.modal-bg:not(.closing), .cmdk-bg, .tour')) return;
+    if (e.key === '?') { e.preventDefault(); shortcutsHelp(); return; }
+    if (e.key === 'g') { g = Date.now(); return; }
+    if (g && Date.now() - g < 1200) {
+      const hit = GO_KEYS.find(([k]) => k === e.key.toLowerCase()); g = 0;
+      if (hit && canGo(hit[1])) { e.preventDefault(); location.hash = hit[1]; }
+    }
+  });
+})();
+$('#kb-help').onclick = shortcutsHelp;
+
+// first-login welcome tour (stored per user)
+const TOUR_KEY = () => 'ec_tour:' + (ME.username || 'user');
+function tourSteps() {
+  const ph = isPhone(), vis = (sel) => { const n = $(sel); return n && n.offsetWidth ? sel : null; };
+  return [
+    {t: `Welcome to your panel, ${esc(ME.username)}.`, d: 'A quick look around: four short steps. You can skip at any time and restart this tour from the account menu.'},
+    {el: ph ? vis('#tab-more') || vis('#menu') : vis('#nav') || vis('#topnav'), t: 'Everything in one menu', d: ph ? 'Tap More to open the full menu. Swipe it to the left to close it again.' : 'Every tool lives in the sidebar, grouped into Hosting, Business, Software and System.'},
+    {el: vis('#search-btn'), t: 'Search or jump anywhere', d: ph ? 'Tap search to find any page or action by name.' : 'Press Ctrl K (or /) to find any page or action. Press ? to see every keyboard shortcut.'},
+    {el: ph ? vis('#tab-new') : vis('#cnew-btn'), t: 'Create something new', d: 'Add a website, database, mailbox, FTP account or cron job from here in a couple of taps.'},
+    {el: vis('#bell-btn'), t: 'Stay in the loop', d: 'Recent activity and alerts show up here. Your account menu next to it has settings, two-factor login and this tour.'},
+  ].filter((s, i) => i === 0 || s.el);
+}
+function startTour(force) {
+  if ($('.tour')) return;
+  if (!force && (lsGet(TOUR_KEY()) || lsGet('ec_tour_off') || ME.impersonating)) return;
+  const steps = tourSteps(); let i = 0;
+  const wrap = document.createElement('div'); wrap.className = 'tour'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
+  wrap.innerHTML = `<div class="tour-spot"></div><div class="tour-card" tabindex="-1"><div class="tour-dots"></div><b class="tour-t"></b><p class="tour-d"></p>
+    <div class="tour-f"><button class="btn sm" data-skip>Skip tour</button><span class="sp"></span><button class="btn sm" data-prev>Back</button><button class="btn sm primary" data-next>Next</button></div></div>`;
+  document.body.appendChild(wrap);
+  const spot = $('.tour-spot', wrap), card = $('.tour-card', wrap);
+  const end = () => { lsSet(TOUR_KEY(), '1'); wrap.classList.add('out'); setTimeout(() => wrap.parentNode && wrap.parentNode.removeChild(wrap), reducedMotion() ? 0 : 200); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', draw); };
+  const draw = () => {
+    const s = steps[i], n = s.el && $(s.el);
+    $('.tour-t', wrap).innerHTML = s.t; $('.tour-d', wrap).textContent = s.d;
+    $('.tour-dots', wrap).innerHTML = steps.map((x, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    $('[data-prev]', wrap).hidden = i === 0; $('[data-next]', wrap).textContent = i === steps.length - 1 ? 'Done' : 'Next';
+    const vw = innerWidth, vh = innerHeight, cw = Math.min(340, vw - 24);
+    card.style.width = cw + 'px';
+    if (!n) { spot.style.opacity = 0; card.style.left = (vw - cw) / 2 + 'px'; card.style.top = Math.max(16, vh / 2 - 110) + 'px'; card.focus({preventScroll: true}); return; }
+    const r = n.getBoundingClientRect(), pad = 6;
+    const big = r.height > vh * .6;   // tall targets (sidebar): spotlight it, card beside it
+    spot.style.opacity = 1;
+    spot.style.transform = `translate(${r.left - pad}px, ${r.top - pad}px)`; spot.style.width = r.width + pad * 2 + 'px'; spot.style.height = r.height + pad * 2 + 'px';
+    const ch = card.offsetHeight || 170;
+    let left, top;
+    if (big && r.right + 16 + cw < vw) { left = r.right + 16; top = Math.min(vh - ch - 16, Math.max(16, r.top + 80)); }
+    else {
+      left = Math.min(vw - cw - 12, Math.max(12, r.left + r.width / 2 - cw / 2));
+      top = r.bottom + 14 + ch < vh ? r.bottom + 14 : Math.max(12, r.top - ch - 14);
+    }
+    card.style.left = left + 'px'; card.style.top = top + 'px'; card.focus({preventScroll: true});
+  };
+  const go = (d) => { i += d; if (i >= steps.length) return end(); i = Math.max(0, i); draw(); };
+  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); end(); } else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); go(1); } else if (e.key === 'ArrowLeft') go(-1); };
+  $('[data-skip]', wrap).onclick = end; $('[data-prev]', wrap).onclick = () => go(-1); $('[data-next]', wrap).onclick = () => go(1);
+  document.addEventListener('keydown', key, true); window.addEventListener('resize', draw);
+  draw();
+}
+$('#tour-start').onclick = () => { $('#acct').classList.remove('open'); setNav(false); startTour(true); };
+
 // ------------------------------------------------------------------ boot
 $$('#nav a').forEach((a) => a.dataset.label = a.textContent.trim());
 try { if (localStorage.getItem('ec_collapsed') === '1') document.body.classList.add('collapsed'); } catch (e) { /* ignore */ }
 $('#collapse').onclick = () => { const on = document.body.classList.toggle('collapsed'); try { localStorage.setItem('ec_collapsed', on ? '1' : '0'); } catch (e) { /* ignore */ } };
 window.addEventListener('hashchange', route);
-$('#menu').onclick = (e) => { e.stopPropagation(); document.body.classList.toggle('nav-open'); };
+$('#menu').onclick = (e) => { e.stopPropagation(); setNav(!document.body.classList.contains('nav-open')); };
 $('#acct-btn').onclick = (e) => { e.stopPropagation(); $('#bell').classList.remove('open'); $('#acct').classList.toggle('open'); };
 $('#bell-btn').onclick = (e) => { e.stopPropagation(); $('#acct').classList.remove('open'); const open = $('#bell').classList.toggle('open'); if (open) loadNotifs(true); };
 $('#notif').onclick = (e) => e.stopPropagation();
@@ -1322,6 +1662,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('#imp-stop').onclick = async () => { await POST('/api/accounts/stop-impersonate'); location.hash = 'customers'; location.reload(); };
   }
   if (ME.status === 'suspended') toast('This account is suspended. Please contact support.', true);
-  route(); sideDisk(); loadNotifs(false);
+  await route(); sideDisk(); loadNotifs(false);
+  setTimeout(() => startTour(false), 700);
   setInterval(sideDisk, 60000); setInterval(() => loadNotifs(false), 30000);
 });

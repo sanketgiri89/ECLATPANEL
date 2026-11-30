@@ -150,6 +150,8 @@ def _panel_error(e):
 @app.errorhandler(Exception)
 def _any_error(e):
     from werkzeug.exceptions import HTTPException
+import utils.transport
+import utils.session
     if isinstance(e, HTTPException):
         return (err(e.description, e.code) if request.path.startswith("/api/") else e)
     app.logger.exception("Unhandled error on %s", request.path)

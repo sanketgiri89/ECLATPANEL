@@ -23,6 +23,10 @@ green "==> [1/7] Installing base packages"
 apt-get update
 $APT install curl wget unzip bzip2 zip tar dnsutils unattended-upgrades ca-certificates gnupg lsb-release cron ufw python3 python3-venv python3-pip \
   nginx certbot openssl quota
+# Email Pro (DKIM, sieve filters, IMAP import), SEO studio (WebP), developer tools
+$APT install opendkim opendkim-tools webp whois traceroute iputils-ping rsync git || echo "Some optional packages failed to install"
+$APT install imapsync 2>/dev/null || echo "imapsync not available - email import unavailable"
+$APT install dovecot-sieve dovecot-managesieved 2>/dev/null || true
 # SSH/SFTP for customers: make sure sshd reads drop-ins (the panel writes /etc/ssh/sshd_config.d/eclat.conf)
 $APT install openssh-server
 grep -qE '^\s*Include\s+/etc/ssh/sshd_config.d/\*\.conf' /etc/ssh/sshd_config || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
