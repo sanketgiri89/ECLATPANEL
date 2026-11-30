@@ -93,14 +93,21 @@ server {
 EOF
 ln -sf /etc/nginx/sites-available/00-default.conf /etc/nginx/sites-enabled/00-default.conf
 mkdir -p /etc/nginx/conf.d
-cat > /etc/nginx/conf.d/eclat-tuning.conf <<'EOF'
-server_tokens off;
-gzip on;
-gzip_comp_level 5;
-gzip_min_length 256;
-gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
-EOF
-nginx -t && systemctl enable --now nginx && systemctl reload nginx
+# only add a directive if the distro's nginx.conf does not already set it (Ubuntu already has "gzip on;")
+: > /etc/nginx/conf.d/eclat-tuning.conf
+add_nginx() { grep -qE "^\s*$1\s" /etc/nginx/nginx.conf || echo "$1 $2;" >> /etc/nginx/conf.d/eclat-tuning.conf; }
+add_nginx server_tokens off
+add_nginx gzip on
+add_nginx gzip_comp_level 5
+add_nginx gzip_min_length 256
+add_nginx gzip_types "text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml"
+if nginx -t; then
+  systemctl enable --now nginx && systemctl reload nginx
+else
+  red "nginx configuration test failed - removing the panel's tuning file and retrying"
+  rm -f /etc/nginx/conf.d/eclat-tuning.conf
+  if nginx -t; then systemctl enable --now nginx && systemctl reload nginx; else red "nginx still fails: run nginx -t to see why"; fi
+fi
 
 green "==> [6/7] Creating service"
 cat > /etc/systemd/system/eclatpanel.service <<EOF
@@ -144,7 +151,7 @@ systemctl daemon-reload
 systemctl enable --now eclatpanel
 
 green "==> [7/7] Firewall"
-SSH_PORT=$(grep -E '^\s*Port\s+' /etc/ssh/sshd_config 2>/dev/null | awk '{print $2}' | head -1)
+SSH_PORT=$( (sshd -T 2>/dev/null || true) | awk '/^port /{print $2; exit}')
 SSH_PORT=${SSH_PORT:-22}
 ufw allow "$SSH_PORT"/tcp
 ufw allow 80/tcp

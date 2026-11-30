@@ -148,6 +148,8 @@
     });
   }
 
+  window.ecInstallerSettings = (iid) => settingsModal(iid);   // used by Site Health and others
+
   function deleteModal(i, done) {
     modal({title: 'Delete installation', okText: 'Delete', danger: true, body: `<p style="margin-top:0">Delete <b>${esc(i.name)}</b> at <b>${esc(i.url)}</b>?</p>
       <label class="chk"><input type="checkbox" name="remove_files" checked> Delete all files in ${esc(i.subdir ? i.domain + '/' + i.subdir : i.domain + ' (site root)')}</label>

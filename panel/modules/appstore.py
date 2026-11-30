@@ -281,7 +281,7 @@ CATALOG = [
     {"key": "mariadb", "name": "MariaDB", "cat": "Database", "desc": "MySQL-compatible database server",
      "detect": "/usr/bin/mariadb", "install": [f"apt-get update && {APT} install mariadb-server mariadb-client",
                                                "systemctl enable --now mariadb"], "uninstall": None},
-] + [php_item(v) for v in ("8.4", "8.3", "8.2", "8.1", "8.0", "7.4")] + [
+] + [php_item(v) for v in ("8.5", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4")] + [
     {"key": "phpmyadmin", "name": "phpMyAdmin", "cat": "Database", "desc": "Web UI for MySQL/MariaDB on port 888",
      "detect": "/www/server/phpmyadmin", "install": [PMA],
      "uninstall": ["rm -rf /www/server/phpmyadmin /etc/nginx/sites-enabled/phpmyadmin.conf "

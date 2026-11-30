@@ -124,6 +124,7 @@ pm = ondemand
 pm.max_children = {int(workers)}
 pm.process_idle_timeout = 20s
 pm.max_requests = 500
+pm.status_path = /eclat-fpm-status
 chdir = /
 php_admin_value[open_basedir] = {home}/:/tmp/:/usr/share/php/
 php_admin_value[upload_tmp_dir] = {home}/tmp

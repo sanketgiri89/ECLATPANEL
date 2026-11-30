@@ -70,7 +70,7 @@ AREAS = {
     "dns": ("DNS zones", ("/api/dns",)),
     "files": ("Files and FTP", ("/api/files", "/api/ftp")),
     "backups": ("Backups", ("/api/backups",)),
-    "apps": ("Apps", ("/api/installer", "/api/runtimes", "/api/docker", "/api/apps", "/api/claudecode")),
+    "apps": ("Apps", ("/api/installer", "/api/runtimes", "/api/docker", "/api/apps", "/api/claudecode", "/api/myphp", "/api/sitehealth")),
     "cron": ("Cron jobs", ("/api/cron",)),
     "monitor": ("Monitoring and stats", ("/api/monitor", "/api/dashboard")),
     "account": ("Account and help", ("/api/auth/me", "/api/accounts", "/api/docs")),

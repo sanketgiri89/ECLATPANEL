@@ -70,11 +70,12 @@ WIDGETS = {
 }
 
 BUILTIN = {
-    "admin": [("welcome", "full", {}), ("stats", "full", {}), ("sites", "l", {}), ("security", "s", {}),
-              ("traffic", "m", {}), ("monitors", "m", {}), ("sysinfo", "s", {}), ("storage", "s", {}),
-              ("counts", "s", {}), ("procs", "l", {}), ("activity", "s", {})],
-    "customer": [("welcome", "full", {}), ("plan", "full", {}), ("sites", "l", {}), ("resources", "s", {}),
-                 ("backups", "s", {}), ("email", "s", {}), ("monitors", "s", {}), ("docs", "s", {})],
+    "admin": [("welcome", "full", {}), ("quick", "full", {}), ("stats", "full", {}), ("sites", "l", {}),
+              ("security", "s", {}), ("traffic", "m", {}), ("monitors", "m", {}), ("sysinfo", "s", {}),
+              ("storage", "s", {}), ("counts", "s", {}), ("procs", "l", {}), ("activity", "s", {})],
+    "customer": [("welcome", "full", {}), ("quick", "full", {}), ("plan", "full", {}), ("sites", "l", {}),
+                 ("resources", "s", {}), ("backups", "s", {}), ("email", "s", {}), ("monitors", "s", {}),
+                 ("docs", "s", {})],
 }
 
 

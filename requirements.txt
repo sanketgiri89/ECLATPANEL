@@ -3,3 +3,4 @@ flask-sock>=0.7
 psutil>=5.9
 gunicorn>=22.0 ; sys_platform == "linux"
 bcrypt>=4.0
+dnspython>=2.4
