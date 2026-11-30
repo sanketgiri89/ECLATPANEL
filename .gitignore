@@ -1,0 +1,8 @@
+# runtime data and secrets - never commit
+panel/data/
+__pycache__/
+*.pyc
+.claude/
+*.tgz
+*.tar.gz
+.env

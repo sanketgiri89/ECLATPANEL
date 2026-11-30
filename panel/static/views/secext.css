@@ -1,0 +1,9 @@
+/* Security Center + Email Tools */
+.sec-score { display: flex; align-items: center; gap: 18px; }
+.sec-score svg { flex: none; color: var(--text); }
+.sec-ip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0; }
+.sec-ip .link { padding: 0 2px; font-size: 15px; line-height: 1; color: inherit; }
+pre.log .mx-sent { color: var(--green); }
+pre.log .mx-deferred { color: var(--orange); }
+pre.log .mx-bounced, pre.log .mx-expired { color: var(--red); }
+@media (max-width: 640px) { .sec-score { flex-direction: column; text-align: center; } }

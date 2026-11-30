@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060608"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<title>Eclatrecon Panel</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/static/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.cdnfonts.com/css/geist">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+{% for f in views_css %}<link rel="stylesheet" href="/static/views/{{ f }}?v={{ version }}">
+{% endfor %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<script src="/theme/boot.js"></script>
+</head>
+<body>
+{% include "icons.html" %}
+<div class="bg-fx"><i></i><i></i><i></i></div>
+<aside id="side">
+  <div class="brand"><img src="/static/logo.svg" alt=""><div><span class="wordmark">ECLATRECON<i>.</i></span><small>Server Panel</small></div>
+    <button class="collapse-btn" id="collapse" title="Collapse sidebar"><svg class="i"><use href="#i-chevl"/></svg></button></div>
+  <nav id="nav">
+    <a href="#dashboard" data-v="dashboard"><svg class="i"><use href="#i-grid"/></svg>Dashboard</a>
+    <div class="nav-sec">Hosting</div>
+    <a href="#sites" data-v="sites"><svg class="i"><use href="#i-globe"/></svg>Websites</a>
+    <a href="#databases" data-v="databases"><svg class="i"><use href="#i-db"/></svg>Databases</a>
+    <a href="#mail" data-v="mail"><svg class="i"><use href="#i-mail"/></svg>Email</a>
+    <a href="#files" data-v="files"><svg class="i"><use href="#i-folder"/></svg>File Manager</a>
+    <a href="#ftp" data-v="ftp"><svg class="i"><use href="#i-upload"/></svg>FTP Accounts</a>
+    <a href="#backups" data-v="backups"><svg class="i"><use href="#i-archive"/></svg>Backups</a>
+    <a href="#cron" data-v="cron"><svg class="i"><use href="#i-clock"/></svg>Cron Jobs</a>
+    <div class="nav-sec" data-admin>Business</div>
+    <a href="#customers" data-v="customers" data-admin><svg class="i"><use href="#i-users"/></svg>Customers</a>
+    <a href="#plans" data-v="plans" data-admin><svg class="i"><use href="#i-tag"/></svg>Hosting Plans</a>
+    <div class="nav-sec" data-admin>Software</div>
+    <a href="#php" data-v="php" data-admin><svg class="i"><use href="#i-code"/></svg>PHP Manager</a>
+    <a href="#apps" data-v="apps" data-admin><svg class="i"><use href="#i-box"/></svg>App Store</a>
+    <a href="#services" data-v="services" data-admin><svg class="i"><use href="#i-server"/></svg>Services</a>
+    <div class="nav-sec">System</div>
+    <a href="#firewall" data-v="firewall" data-admin><svg class="i"><use href="#i-shield"/></svg>Security</a>
+    <a href="#terminal" data-v="terminal" data-admin><svg class="i"><use href="#i-term"/></svg>Terminal</a>
+    <a href="#logs" data-v="logs"><svg class="i"><use href="#i-list"/></svg>Logs</a>
+    <a href="#settings" data-v="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</a>
+  </nav>
+  <div class="side-foot"><div class="side-card" id="side-card"><b>Disk usage</b><span id="sc-txt">…</span><div class="meter"><div id="sc-bar" style="width:0"></div></div></div></div>
+</aside>
+<div id="main">
+  <div id="imp-bar" hidden><svg class="i"><use href="#i-eye"/></svg><span>Viewing the panel as customer <b id="imp-name"></b></span><button class="btn sm cream" id="imp-stop">Back to admin</button></div>
+  <header id="top">
+    <button id="menu" class="icon-btn" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <div class="crumb"><svg class="i"><use href="#i-grid"/></svg><span>Dashboard</span><svg class="i"><use href="#i-chev"/></svg><b id="title">Overview</b></div>
+    <button class="search-btn" id="search-btn"><svg class="i"><use href="#i-search"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
+    {% if demo %}<span class="demo-badge top-hide">DEMO</span>{% endif %}
+    <div class="dd bell-wrap" id="bell"><button class="top-btn sq" id="bell-btn" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></button>
+      <div class="dd-menu notif" id="notif"></div></div>
+    <div class="dd" id="acct"><button class="top-btn" id="acct-btn"><svg class="i"><use href="#i-user"/></svg><span id="host">Account</span></button>
+      <div class="dd-menu"><a href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings</a><a href="#settings"><svg class="i"><use href="#i-lock"/></svg>Two-factor login</a>
+      <button id="logout"><svg class="i"><use href="#i-logout"/></svg>Log out</button></div></div>
+  </header>
+  <section id="view"></section>
+</div>
+<div id="scrim"></div>
+<nav id="tabbar" aria-label="Quick navigation">
+  <a href="#dashboard" data-v="dashboard"><svg class="i"><use href="#i-grid"/></svg><span>Home</span></a>
+  <a href="#sites" data-v="sites"><svg class="i"><use href="#i-globe"/></svg><span>Sites</span></a>
+  <button id="tab-new" aria-label="Create new"><svg class="i"><use href="#i-plus"/></svg></button>
+  <a href="#mail" data-v="mail"><svg class="i"><use href="#i-mail"/></svg><span>Email</span></a>
+  <button id="tab-more"><svg class="i"><use href="#i-menu"/></svg><span>More</span></button>
+</nav>
+<div id="modal-root"></div>
+<div id="toasts"></div>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/static/app.js?v={{ version }}"></script>
+{% for f in views_js %}<script src="/static/views/{{ f }}?v={{ version }}"></script>
+{% endfor %}
+</body></html>

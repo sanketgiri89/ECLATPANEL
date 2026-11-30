@@ -1,0 +1,22 @@
+/* SSH Access page */
+.ssh-tabs { margin-bottom: 14px; overflow-x: auto; }
+.ssh-tabs .tag { margin-left: 4px; }
+.ssh-modes { display: grid; gap: 8px; margin-bottom: 14px; }
+.ssh-mode { display: grid; grid-template-columns: 20px 1fr; gap: 2px 8px; align-items: start; padding: 10px 12px; margin: 0;
+  border: 1px solid var(--line); border-radius: var(--r-sm, 10px); background: var(--panel-2); cursor: pointer; }
+.ssh-mode input { margin: 3px 0 0; width: auto; grid-row: span 2; }
+.ssh-mode small { color: var(--muted); font-size: 12.5px; }
+.ssh-mode.on { border-color: var(--accent); background: var(--accent-soft); }
+.ssh-note { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.ssh-note svg.i { flex: none; }
+.ssh-cmd { margin: 0 0 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; cursor: copy; font-size: 12.5px; }
+.ssh-fp { font-size: 12px; word-break: break-all; }
+.ssh-priv { width: 100%; font-size: 12px; }
+.ssh-sel { margin: 0; min-width: 130px; }
+#term.ssh-term { height: calc(100vh - 300px); min-height: 320px; }
+.ssh-modal #term.ssh-term { height: 60vh; min-height: 280px; }
+.ssh-modal .ssh-conn .kv { grid-template-columns: 110px 1fr; }
+@media (max-width: 760px) {
+  #term.ssh-term { height: calc(100vh - 320px); }
+  .ssh-sel { min-width: 0; width: 100%; }
+}

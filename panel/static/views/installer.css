@@ -1,0 +1,21 @@
+/* App Installer: install form sections and the Setup & settings screen */
+.ins-sec { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ins-sec small { font-size: 12px; }
+.ins-pw { display: flex; gap: 6px; align-items: center; }
+.ins-pw input { flex: 1; min-width: 0; margin: 0; font-family: var(--mono); }
+.ins-head .hero-note { margin-bottom: 12px; }
+.hero-note.ok { border-color: rgba(34, 197, 94, .35); background: var(--green-soft); }
+.hero-note.ok > svg.i { color: var(--green); }
+.hero-note.warn { border-color: rgba(245, 158, 11, .35); background: var(--orange-soft); }
+.hero-note.warn > svg.i { color: var(--orange); }
+.ins-acts { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ins-card { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; background: var(--panel-2); margin-bottom: 12px; min-width: 0; }
+.ins-card > b { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ins-card > b svg.i { width: 15px; height: 15px; color: var(--accent); }
+.ins-grid { gap: 12px; }
+.ins-grid .ins-card { margin: 0; }
+.ins-steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+.ins-tips { margin: 0 0 10px; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; font-size: 13px; }
+.ins-secret { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ins-secret code { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .ins-grid { grid-template-columns: 1fr; } }

@@ -1,0 +1,24 @@
+/* Applications (runtimes) page */
+.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.rt-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; cursor: pointer; font: inherit;
+  color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s, background .15s; }
+.rt-card:hover { border-color: var(--line-2); }
+.rt-card.on { border-color: rgba(230, 0, 0, .55); background: rgba(230, 0, 0, .08); }
+.rt-card b { font-size: 13px; font-weight: 600; }
+.rt-card small { font-size: 11px; color: var(--muted); }
+.rt-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(242, 239, 233, .05); }
+.rt-ic .lg, .rt-ic .i { width: 20px; height: 20px; }
+.rt-cmd { display: flex; gap: 6px; }
+.rt-cmd select { flex: 0 0 auto; max-width: 42%; }
+.rt-cmd input { flex: 1 1 auto; min-width: 0; }
+.rt-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; font-size: 13px; }
+.rt-sec small { font-weight: 400; }
+.rt-env { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.rt-envrow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 6px; align-items: center; }
+.rt-envrow input[data-ek] { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; }
+#rt-node .lg { width: 16px; height: 16px; }
+@media (max-width: 640px) {
+  .rt-cmd { flex-direction: column; }
+  .rt-cmd select { max-width: none; }
+  .rt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -1,0 +1,8 @@
+/* Monitoring page */
+.mon-spark { display: block; max-width: 100%; }
+.mon-big svg { width: 100%; height: 90px; }
+.mon-bar { display: flex; gap: 1px; height: 26px; align-items: stretch; }
+.mon-bar i { flex: 1; min-width: 1px; border-radius: 1px; background: var(--line-2); }
+.mon-bar i.ok { background: var(--green); opacity: .75; }
+.mon-bar i.warn { background: var(--orange); }
+.mon-bar i.bad { background: var(--red); }

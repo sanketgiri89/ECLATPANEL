@@ -1,0 +1,6 @@
+/* Panel Security */
+.ps-score { display: flex; align-items: center; gap: 18px; }
+.ps-score svg { flex: none; color: var(--text); }
+#psec-my h3 { flex-wrap: wrap; gap: 8px; }
+#psec-my .tbl-wrap { margin: 0 -4px; }
+@media (max-width: 640px) { .ps-score { flex-direction: column; text-align: center; } }
