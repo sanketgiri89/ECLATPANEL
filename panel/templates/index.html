@@ -49,19 +49,23 @@
 <div id="main">
   <div id="imp-bar" hidden><svg class="i"><use href="#i-eye"/></svg><span>Viewing the panel as customer <b id="imp-name"></b></span><button class="btn sm cream" id="imp-stop">Back to admin</button></div>
   <header id="top">
-    <button id="menu" class="icon-btn" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <button id="menu" class="icon-btn" aria-label="Open menu" aria-controls="side" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
+    <button id="back" class="icon-btn" aria-label="Back" hidden><svg class="i"><use href="#i-chevl"/></svg></button>
     <div class="crumb"><svg class="i"><use href="#i-grid"/></svg><span>Dashboard</span><svg class="i"><use href="#i-chev"/></svg><b id="title">Overview</b></div>
-    <button class="search-btn" id="search-btn"><svg class="i"><use href="#i-search"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
+    <button class="search-btn" id="search-btn" aria-label="Search or jump to"><svg class="i"><use href="#i-search"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
     {% if demo %}<span class="demo-badge top-hide">DEMO</span>{% endif %}
     <div class="dd bell-wrap" id="bell"><button class="top-btn sq" id="bell-btn" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></button>
       <div class="dd-menu notif" id="notif"></div></div>
     <div class="dd" id="acct"><button class="top-btn" id="acct-btn"><svg class="i"><use href="#i-user"/></svg><span id="host">Account</span></button>
       <div class="dd-menu"><a href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings</a><a href="#settings"><svg class="i"><use href="#i-lock"/></svg>Two-factor login</a>
+      <button id="kb-help"><svg class="i"><use href="#i-info"/></svg>Keyboard shortcuts<kbd>?</kbd></button><button id="tour-start"><svg class="i"><use href="#i-play"/></svg>Take the tour</button>
       <button id="logout"><svg class="i"><use href="#i-logout"/></svg>Log out</button></div></div>
   </header>
-  <section id="view"></section>
+  <section id="view" aria-live="polite"></section>
 </div>
 <div id="scrim"></div>
+<div id="offline" role="status" hidden><svg class="i"><use href="#i-alert"/></svg><span>You are offline. Changes will not be saved until the connection is back.</span></div>
+<div id="ptr" aria-hidden="true"><svg class="i"><use href="#i-refresh"/></svg></div>
 <nav id="tabbar" aria-label="Quick navigation">
   <a href="#dashboard" data-v="dashboard"><svg class="i"><use href="#i-grid"/></svg><span>Home</span></a>
   <a href="#sites" data-v="sites"><svg class="i"><use href="#i-globe"/></svg><span>Sites</span></a>

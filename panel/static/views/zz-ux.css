@@ -1,0 +1,17 @@
+/* zz-ux.css - loaded after every other view stylesheet. Scoped responsive/touch fixes for feature views
+   (their own files are owned by other builders, so the fixes live here). Shell styles are in app.css. */
+
+/* ---- touch: enlarge small hit areas without changing layout */
+@media (pointer: coarse) {
+  .fm-tab-new { min-width: 40px; min-height: 40px; }
+  .fm-tw { position: relative; }
+  .fm-tw::after { content: ""; position: absolute; inset: -12px; }
+  .th-swatch { min-width: 40px; min-height: 40px; }
+  .cc-quick > button, .cc-starters > button { min-height: 40px; }
+}
+
+/* ---- dark code panes never cause page-wide horizontal scroll */
+@media (max-width: 900px) {
+  .cc-term, #term { max-width: 100%; }
+  .xterm, .xterm-screen { max-width: 100%; }
+}

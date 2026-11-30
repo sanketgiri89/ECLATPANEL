@@ -13,7 +13,7 @@ import subprocess
 
 from flask import jsonify
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 PANEL_NAME = "Eclatrecon Panel"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
